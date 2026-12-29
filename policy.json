@@ -1,0 +1,1 @@
+{"Gi0/1":{"mode":"trunk","vlans":[10,20,21,22]},"Gi0/2":{"mode":"access","vlans":[10]},"Gi0/3":{"mode":"access","vlans":[20]}}
