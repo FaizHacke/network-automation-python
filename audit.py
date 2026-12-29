@@ -5,6 +5,15 @@ from pathlib import Path
 import re
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate policy key: {key}")
+        result[key] = value
+    return result
+
+
 def expand(value):
     result = set()
     for part in value.split(","):
@@ -23,6 +32,8 @@ def parse(text):
     for line in text.splitlines():
         if line.startswith("interface "):
             _, name = line.split()
+            if name == "range":
+                raise ValueError("Expand interface ranges first")
             if name in ports:
                 raise ValueError("Duplicate interface")
             current = ports[name] = {}
@@ -30,6 +41,8 @@ def parse(text):
             current = None
         elif current is not None:
             cmd = line.strip()
+            if cmd.startswith("no switchport"):
+                raise ValueError("Negated switchport settings are ambiguous")
             for prefix, key in [("switchport mode ", "mode"),
                                 ("switchport trunk allowed vlan ", "trunk"),
                                 ("switchport access vlan ", "access")]:
@@ -37,6 +50,8 @@ def parse(text):
                     if key in current:
                         raise ValueError("Duplicate setting")
                     value = cmd[len(prefix):]
+                    if key == "access" and not value.isdecimal():
+                        raise ValueError("Expected a single access VLAN")
                     current[key] = value if key == "mode" else expand(value)
     return ports
 
@@ -67,7 +82,7 @@ if __name__ == "__main__":
     parser.add_argument("config", type=Path)
     args = parser.parse_args()
     try:
-        result = audit(json.loads(args.policy.read_text()), args.config.read_text())
+        result = audit(json.loads(args.policy.read_text(), object_pairs_hook=unique_object), args.config.read_text())
     except (OSError, KeyError, ValueError, TypeError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))
